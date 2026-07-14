@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="theme-color" content="#000000" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="NeuroColor VR" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="assets/icon-180.png" />
+<title>NeuroColor Atlas – iPhone VR Colour Experiment</title>
+<style>
+  :root{color-scheme:light}
+  *{box-sizing:border-box}
+  html,body{margin:0;width:100%;height:100%;font-family:Arial,Helvetica,sans-serif;background:#000;color:#111;overflow:hidden;-webkit-text-size-adjust:100%;touch-action:manipulation}
+  button,input,select{font:inherit}
+  .screen{display:none;width:100vw;height:100vh;height:100dvh}
+  .screen.active{display:flex}
+  #setupScreen,#endScreen{align-items:center;justify-content:center;padding:18px;background:#f2f2f2;overflow:auto}
+  .panel{width:min(980px,96vw);max-height:94vh;max-height:94dvh;overflow:auto;background:#fff;border:1px solid #d5d5d5;border-radius:18px;padding:24px;box-shadow:0 14px 44px rgba(0,0,0,.14)}
+  h1,h2,h3{margin-top:0}
+  p,li{line-height:1.5}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(220px,1fr));gap:15px}
+  label{display:block;font-weight:700;margin:0 0 6px}
+  input,select{width:100%;padding:12px;border:1px solid #aaa;border-radius:10px;background:#fff}
+  button{border:0;border-radius:12px;padding:13px 19px;font-weight:700;background:#111;color:#fff;cursor:pointer;margin:6px 8px 6px 0}
+  button.secondary{background:#eee;color:#111;border:1px solid #bbb}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}
+  th,td{border:1px solid #d6d6d6;padding:7px;text-align:left}
+  th{background:#f1f1f1}
+  .small{font-size:13px;color:#555}
+  .value-scroll{overflow-x:auto}
+
+  #stimulusScreen{position:fixed;inset:0;align-items:center;justify-content:center;background:#000;overflow:hidden;padding:0;touch-action:none}
+  .stereoFrame{position:relative;width:min(100vw,calc(100vh * 2));width:min(100vw,calc(100dvh * 2));height:min(100vh,calc(100vw / 2));height:min(100dvh,calc(100vw / 2));aspect-ratio:1774/887;overflow:hidden;background:#000;flex:0 0 auto}
+  #stereoImage{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none}
+  .movingCue{position:absolute;top:38.67%;width:2.25%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:3;opacity:.33;border:1px solid rgba(255,255,255,.18);box-shadow:0 0 9px rgba(0,0,0,.08),inset 0 0 8px rgba(255,255,255,.08);will-change:transform,opacity,width,background-color}
+  #cueLeft{left:34.27%}
+  #cueRight{left:83.60%}
+  #rotateOverlay{display:none;position:fixed;inset:0;z-index:20;background:#000;color:#fff;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:20px;font-weight:700}
+  #fullscreenRetry{display:none;position:fixed;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:15;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.45);color:#fff;padding:9px 12px;border-radius:10px;font-size:12px}
+  @media (orientation:portrait){#stimulusScreen.active #rotateOverlay{display:flex}}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}.panel{padding:18px}p,li{font-size:15px}}
+</style>
+</head>
+<body>
+<section id="setupScreen" class="screen active">
+  <div class="panel">
+    <h1>NeuroColor Atlas – iPhone VR Colour Experiment</h1>
+    <p>The experiment uses the supplied stereoscopic room image without altering its geometry, furniture arrangement, headset mask, or left–right alignment. The room, table, chairs, and shoe rack are recoloured from the specified CIELAB targets while retaining their original light and shade differences.</p>
+    <table>
+      <tr><th>Phase</th><th>Duration</th></tr>
+      <tr><td>Initial neutral grey baseline</td><td>90 seconds</td></tr>
+      <tr><td>Neutral grey baseline before every condition</td><td>30 seconds</td></tr>
+      <tr><td>Colour-room exposure</td><td>150 seconds</td></tr>
+      <tr><td>Conditions</td><td>17, fixed order</td></tr>
+    </table>
+    <div class="grid">
+      <div><label for="participantCode">Participant code</label><input id="participantCode" autocomplete="off" placeholder="e.g., NC001" /></div>
+      <div><label for="age">Age</label><input id="age" type="number" min="1" max="120" inputmode="numeric" placeholder="e.g., 68" /></div>
+      <div><label for="gender">Gender</label><select id="gender"><option value="">Select gender</option><option>Female</option><option>Male</option><option>Other</option><option>Prefer not to say</option></select></div>
+      <div><label for="healthConditions">Health conditions (optional)</label><input id="healthConditions" autocomplete="off" placeholder="Leave blank if none" /></div>
+    </div>
+    <p class="small"><strong>Before starting:</strong> place the phone in landscape orientation, raise screen brightness to the predetermined experimental level, disable automatic brightness and colour-temperature adjustments, and use the same display settings for every participant.</p>
+    <button id="startButton" type="button">Start Full-Screen Experiment</button>
+    <div class="value-scroll">
+      <table id="colourTable"><thead><tr><th>No.</th><th>Condition</th><th>L*</th><th>a*</th><th>b*</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+</section>
+
+<section id="stimulusScreen" class="screen" aria-label="VR stimulus">
+  <div class="stereoFrame" id="stereoFrame">
+    <img id="stereoImage" src="assets/stimuli/baseline_grey.png" alt="Stereoscopic colour room" draggable="false" />
+    <div id="cueLeft" class="movingCue"></div>
+    <div id="cueRight" class="movingCue"></div>
+  </div>
+  <button id="fullscreenRetry" type="button">Full screen</button>
+  <div id="rotateOverlay">Rotate the iPhone to landscape orientation.</div>
+</section>
+
+<section id="endScreen" class="screen">
+  <div class="panel">
+    <h2>Experiment Completed</h2>
+    <p>The event log includes phase onsets, offsets, actual durations, condition numbers, and CIELAB values.</p>
+    <button type="button" onclick="downloadCSV()">Download Event CSV</button>
+    <button class="secondary" type="button" onclick="downloadJSON()">Download Event JSON</button>
+    <button class="secondary" type="button" onclick="location.reload()">Start New Session</button>
+    <button class="secondary" type="button" onclick="location.href='post_experiment_questionnaire.html'">Open Questionnaire</button>
+    <div id="summaryBox"></div>
+  </div>
+</section>
+
+<script>
+'use strict';
+const CONFIG={
+  initialBaselineSec:90,
+  interTrialBaselineSec:30,
+  stimulusSec:150,
+  showParticipantOverlays:false,
+  orderMode:'fixed',
+  protocolMode:'stereo_vr_subtle_moving_cue',
+  referenceImageWidth:1774,
+  referenceImageHeight:887,
+  baselineLab:{L:50,a:0,b:0}
+};
+
+const STIMULI=[
+  {no:1,name:'Red',hex:'#CA7892',L:60,a:35.0,b:0.0,C:35,h:0,file:'assets/stimuli/01_Red.png'},
+  {no:2,name:'Red–Orange',hex:'#CB7B73',L:60,a:30.3,b:17.5,C:35,h:30,file:'assets/stimuli/02_Red-Orange.png'},
+  {no:3,name:'Orange–Yellow',hex:'#BD845C',L:60,a:17.5,b:30.3,C:35,h:60,file:'assets/stimuli/03_Orange-Yellow.png'},
+  {no:4,name:'Yellow',hex:'#A58F52',L:60,a:0.0,b:35.0,C:35,h:90,file:'assets/stimuli/04_Yellow.png'},
+  {no:5,name:'Yellow–Green',hex:'#85985A',L:60,a:-17.5,b:30.3,C:35,h:120,file:'assets/stimuli/05_Yellow-Green.png'},
+  {no:6,name:'Green',hex:'#609E71',L:60,a:-30.3,b:17.5,C:35,h:150,file:'assets/stimuli/06_Green.png'},
+  {no:7,name:'Green–Cyan',hex:'#32A190',L:60,a:-35.0,b:0.0,C:35,h:180,file:'assets/stimuli/07_Green-Cyan.png'},
+  {no:8,name:'Cyan / Blue–Green',hex:'#00A0AE',L:60,a:-30.3,b:-17.5,C:35,h:210,file:'assets/stimuli/08_Cyan_Blue-Green.png'},
+  {no:9,name:'Cyan–Blue / Azure',hex:'#249CC5',L:60,a:-17.5,b:-30.3,C:35,h:240,file:'assets/stimuli/09_Cyan-Blue_Azure.png'},
+  {no:10,name:'Blue',hex:'#6294CE',L:60,a:0.0,b:-35.0,C:35,h:270,file:'assets/stimuli/10_Blue.png'},
+  {no:11,name:'Blue–Purple / Indigo',hex:'#9489C6',L:60,a:17.5,b:-30.3,C:35,h:300,file:'assets/stimuli/11_Blue-Purple_Indigo.png'},
+  {no:12,name:'Purple–Magenta',hex:'#B77EB0',L:60,a:30.3,b:-17.5,C:35,h:330,file:'assets/stimuli/12_Purple-Magenta.png'},
+  {no:13,name:'Near-black',hex:'#1B1B1B',L:10,a:0.0,b:0.0,C:0,h:null,file:'assets/stimuli/13_Near-black.png'},
+  {no:14,name:'Dark grey',hex:'#474747',L:30,a:0.0,b:0.0,C:0,h:null,file:'assets/stimuli/14_Dark-grey.png'},
+  {no:15,name:'Medium grey',hex:'#777777',L:50,a:0.0,b:0.0,C:0,h:null,file:'assets/stimuli/15_Medium-grey.png'},
+  {no:16,name:'Light grey',hex:'#ABABAB',L:70,a:0.0,b:0.0,C:0,h:null,file:'assets/stimuli/16_Light-grey.png'},
+  {no:17,name:'Near-white',hex:'#E2E2E2',L:90,a:0.0,b:0.0,C:0,h:null,file:'assets/stimuli/17_Near-white.png'}
+];
+const BASELINE_IMAGE='assets/stimuli/baseline_grey.png';
+const BASELINE_HEX='#777777';
+
+let participant={};
+let trialOrder=[...STIMULI];
+let trialIndex=-1;
+let currentStimulus=null;
+let eventLog=[];
+let phaseStartPerf=0;
+let timerHandle=null;
+let cueHandle=null;
+let cueStartPerf=0;
+let wakeLock=null;
+
+const $=id=>document.getElementById(id);
+function nowISO(){return new Date().toISOString()}
+function nowPerf(){return Math.round(performance.now())}
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active')}
+function hexToRgb(hex){const n=parseInt(hex.slice(1),16);return{r:(n>>16)&255,g:(n>>8)&255,b:n&255}}
+function mixHex(a,b,t){const x=hexToRgb(a),y=hexToRgb(b);return'#'+[x.r,x.g,x.b].map((v,i)=>Math.round(v*(1-t)+[y.r,y.g,y.b][i]*t).toString(16).padStart(2,'0')).join('')}
+function rgba(hex,alpha){const c=hexToRgb(hex);return`rgba(${c.r},${c.g},${c.b},${alpha})`}
+
+function populateColourTable(){
+  $('colourTable').querySelector('tbody').innerHTML=STIMULI.map(s=>`<tr><td>${s.no}</td><td>${s.name}</td><td>${s.L}</td><td>${s.a.toFixed(1)}</td><td>${s.b.toFixed(1)}</td></tr>`).join('');
+}
+
+function preloadImages(){
+  [BASELINE_IMAGE,...STIMULI.map(s=>s.file)].forEach(src=>{const img=new Image();img.decoding='async';img.src=src});
+}
+
+async function requestWakeLock(){
+  try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen')}catch(_e){}
+}
+async function releaseWakeLock(){try{if(wakeLock)await wakeLock.release()}catch(_e){}wakeLock=null}
+
+async function requestExperimentFullscreen(){
+  const target=$('stimulusScreen');
+  try{
+    if(target.requestFullscreen)await target.requestFullscreen({navigationUI:'hide'});
+    else if(target.webkitRequestFullscreen)target.webkitRequestFullscreen();
+  }catch(_e){}
+  try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(_e){}
+  setTimeout(()=>{
+    const isFull=!!(document.fullscreenElement||document.webkitFullscreenElement||navigator.standalone);
+    $('fullscreenRetry').style.display=isFull?'none':'block';
+    window.scrollTo(0,1);
+  },700);
+}
+
+function setCueColour(hex){
+  const light=mixHex(hex,'#FFFFFF',0.18);
+  ['cueLeft','cueRight'].forEach(id=>{
+    const el=$(id);
+    el.style.backgroundColor=rgba(light,.42);
+    el.style.borderColor=rgba(mixHex(hex,'#FFFFFF',0.32),.44);
+  });
+}
+
+function startCue(hex){
+  stopCue();
+  setCueColour(hex);
+  cueStartPerf=performance.now();
+  const animate=ts=>{
+    const t=(ts-cueStartPerf)/1000;
+    // Very subtle synchronized movement within each eye.
+    const dx=0.55*Math.sin((2*Math.PI*t)/31)+0.16*Math.sin((2*Math.PI*t)/13);
+    const dy=0.34*Math.cos((2*Math.PI*t)/37)+0.10*Math.sin((2*Math.PI*t)/17);
+    const scale=1+0.035*Math.sin((2*Math.PI*t)/23);
+    const opacity=.31+.035*(.5+.5*Math.sin((2*Math.PI*t)/29));
+    ['cueLeft','cueRight'].forEach(id=>{
+      const el=$(id);
+      el.style.transform=`translate(calc(-50% + ${dx}vw),calc(-50% + ${dy}vh)) scale(${scale})`;
+      el.style.opacity=opacity.toFixed(3);
+    });
+    cueHandle=requestAnimationFrame(animate);
+  };
+  cueHandle=requestAnimationFrame(animate);
+}
+function stopCue(){if(cueHandle)cancelAnimationFrame(cueHandle);cueHandle=null}
+
+function logEvent(eventType,extra={}){
+  eventLog.push({
+    participant_code:participant.participantCode||'',age:participant.age||'',gender:participant.gender||'',health_conditions:participant.healthConditions||'None',
+    protocol_mode:CONFIG.protocolMode,event_type:eventType,trial_number:trialIndex+1,
+    colour_no:currentStimulus?currentStimulus.no:'',colour_name:currentStimulus?currentStimulus.name:'',colour_hex:currentStimulus?currentStimulus.hex:'',
+    L_star:currentStimulus?currentStimulus.L:'',a_star:currentStimulus?currentStimulus.a:'',b_star:currentStimulus?currentStimulus.b:'',C_star_ab:currentStimulus?currentStimulus.C:'',hue_angle_deg:currentStimulus&&currentStimulus.h!==null?currentStimulus.h:'',
+    iso_time:nowISO(),perf_ms:nowPerf(),...extra
+  });
+}
+
+function startTask(){
+  const participantCode=$('participantCode').value.trim();
+  const age=$('age').value.trim();
+  const gender=$('gender').value;
+  const healthConditions=$('healthConditions').value.trim()||'None';
+  if(!participantCode||!age||!gender){alert('Please enter participant code, age, and gender.');return}
+  participant={participantCode,age,gender,healthConditions,userAgent:navigator.userAgent,taskVersion:'NeuroColorAtlas_iPhone_SBS_CIELAB17_v3'};
+  trialIndex=-1;currentStimulus=null;eventLog=[];
+  showScreen('stimulusScreen');
+  requestExperimentFullscreen();
+  requestWakeLock();
+  logEvent('task_started',{initial_baseline_sec:CONFIG.initialBaselineSec,intertrial_baseline_sec:CONFIG.interTrialBaselineSec,stimulus_sec:CONFIG.stimulusSec,baseline_image:BASELINE_IMAGE});
+  runTimedPhase({phase:'initial_baseline',durationSec:CONFIG.initialBaselineSec,imageSrc:BASELINE_IMAGE,cueHex:BASELINE_HEX,onDone:nextTrial});
+}
+
+function runTimedPhase({phase,durationSec,imageSrc,cueHex,onDone}){
+  clearInterval(timerHandle);
+  $('stereoImage').src=imageSrc;
+  startCue(cueHex);
+  phaseStartPerf=performance.now();
+  logEvent(`${phase}_onset`,{phase_duration_sec:durationSec,image_src:imageSrc});
+  timerHandle=setInterval(()=>{
+    const elapsed=(performance.now()-phaseStartPerf)/1000;
+    if(elapsed>=durationSec){
+      clearInterval(timerHandle);
+      logEvent(`${phase}_offset`,{actual_duration_ms:Math.round(performance.now()-phaseStartPerf)});
+      onDone();
+    }
+  },100);
+}
+
+function nextTrial(){
+  trialIndex++;
+  if(trialIndex>=trialOrder.length){finishTask();return}
+  currentStimulus=trialOrder[trialIndex];
+  runTimedPhase({phase:'pre_colour_neutral_grey_baseline',durationSec:CONFIG.interTrialBaselineSec,imageSrc:BASELINE_IMAGE,cueHex:BASELINE_HEX,onDone:showColour});
+}
+function showColour(){
+  runTimedPhase({phase:'colour_room_exposure',durationSec:CONFIG.stimulusSec,imageSrc:currentStimulus.file,cueHex:currentStimulus.hex,onDone:nextTrial});
+}
+
+async function finishTask(){
+  stopCue();clearInterval(timerHandle);logEvent('task_finished_complete');await releaseWakeLock();
+  try{if(document.fullscreenElement&&document.exitFullscreen)await document.exitFullscreen();else if(document.webkitFullscreenElement&&document.webkitExitFullscreen)document.webkitExitFullscreen()}catch(_e){}
+  showScreen('endScreen');
+  $('summaryBox').innerHTML=`<h3>Session Summary</h3><p><strong>Participant:</strong> ${participant.participantCode}</p><p><strong>Conditions completed:</strong> ${trialOrder.length} / ${trialOrder.length}</p><p><strong>Protocol:</strong> stereoscopic iPhone VR with subtle moving cue</p>`;
+}
+
+function escapeCSV(value){if(value===null||value===undefined)return'';const str=String(value);return/[",\n]/.test(str)?'"'+str.replace(/"/g,'""')+'"':str}
+function downloadCSV(){const headers=Array.from(new Set(eventLog.flatMap(r=>Object.keys(r))));const csv=[headers.join(','),...eventLog.map(r=>headers.map(h=>escapeCSV(r[h])).join(','))].join('\n');downloadBlob(csv,`${participant.participantCode||'participant'}_neurocolor_vr_events.csv`,'text/csv')}
+function downloadJSON(){downloadBlob(JSON.stringify({participant,config:CONFIG,stimuli:trialOrder,event_log:eventLog},null,2),`${participant.participantCode||'participant'}_neurocolor_vr_events.json`,'application/json')}
+function downloadBlob(content,filename,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+
+$('startButton').addEventListener('click',startTask);
+$('fullscreenRetry').addEventListener('click',requestExperimentFullscreen);
+$('stimulusScreen').addEventListener('dblclick',requestExperimentFullscreen);
+document.addEventListener('visibilitychange',()=>{if($('stimulusScreen').classList.contains('active'))logEvent(document.hidden?'page_hidden':'page_visible')});
+window.addEventListener('load',()=>{populateColourTable();preloadImages();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})});
+</script>
+</body>
+</html>
